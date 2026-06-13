@@ -10,10 +10,17 @@ Computer-vision tools built on Google's MediaPipe Tasks API + OpenCV:
 3. **Magic Hands Fire** (`hand_fire.py`) — conjure a real flame on your palm.
    **Snap your fingers to ignite it**, open your hand to make it roar, close a
    fist to put it out, bring two lit palms together for a bonfire. 🔥 *(live)*
+4. **⚔️ Flame Blade** (`sword_fire.py`) — hold a sword (or any stick) and the
+   **whole blade catches fire**; the flame trails and sways as you swing, leaves
+   a glowing **slash arc (刀光)**, and switches between **5 flame colors**. *(live)*
+5. **🌟 Specium Ray** (`specium_ray.py`) — strike Ultraman's **cross pose
+   (十字)** and a continuous **blue-white energy beam (死光)** blasts from your
+   hand; 4 switchable beam colors. *(live)*
 
-| | |
-|---|---|
-| ![lips](verify_snapshot.jpg) | ![fire](verify_hand_snapshot.jpg) |
+| | | |
+|---|---|---|
+| ![lips](verify_snapshot.jpg) | ![fire](verify_hand_snapshot.jpg) | ![sword](verify_sword_snapshot.jpg) |
+| ![beam](verify_specium_snapshot.jpg) | ![beam colors](verify_specium_colors.jpg) | |
 
 ## Setup
 
@@ -216,6 +223,144 @@ snap, ignores a wave) and the extinguish logic, and benchmarks the fire.
 
 ---
 
+## ⚔️ Flame Blade
+
+Hold a real sword — or any long straight object: a stick, ruler, broom — in a
+fist and raise it. After a moment the **whole blade catches fire**, and the
+flame trails and sways as you swing it.
+
+```bash
+python3 sword_fire.py                 # default camera
+python3 sword_fire.py --camera 1
+python3 sword_fire.py --no-mirror
+```
+
+### Gestures
+
+| Do this | And this happens |
+|---------|------------------|
+| **Grip a sword/stick and hold it up** | the whole blade ignites |
+| **Swing it** | the fire trails and sways; fast slashes throw sparks |
+| **Open your hand / lower the sword out of frame** | it goes out |
+| **Two hands on one hilt** | a fatter two-handed greatsword |
+| **Press `f`** | cycle flame color (Ember/Azure/Verdant/Mystic/Spectral) |
+| **Press `t`** | toggle the slash-arc (刀光) trail |
+
+![flame colors](verify_sword_colors.jpg)
+
+### Controls
+
+| Key | Action | Key | Action |
+|-----|--------|-----|--------|
+| `q` / `Esc` | quit | `c` | clear / extinguish all |
+| `h` | toggle HUD | `s` | toggle hand skeleton |
+| `f` | cycle flame color | `t` | toggle slash arc (刀光) |
+| `e` | detector debug (blade line) | `space` | freeze frame |
+| `m` | toggle selfie mirror | | |
+
+### How it works
+
+- **Grip** — MediaPipe `HandLandmarker` finds the hand wrapping the hilt and
+  gives the grip point + a prior blade direction (out of the top of the fist).
+- **Blade** — a `SwordDetector` (Canny + Hough lines, anchored at the grip)
+  locks onto the actual blade in the image. The key test is *the grip must lie
+  on the blade's line*, which rejects background edges (table/door) and the
+  forearm; a parallel-double-edge check confirms it's a real blade. It has its
+  own confidence + grace so brief motion-blur dropouts don't drop the lock.
+  Measured **0.0–0.1° angle error** on synthetic ground truth, and it correctly
+  locked onto a real fencer's épée.
+- **Fire** — the whole hilt→tip line injects heat into the shared `FireSystem`
+  (from Magic Hands Fire), with a tapered body, a white-hot core, and — because
+  that heat field persists and rises — a trailing/swaying flame as the blade
+  moves, plus a motion-streak "whoosh" and tip sparks on fast slashes.
+- **Two-handed** — two close, aligned grips merge into one fatter greatsword;
+  far apart or crossed = two independent blades.
+- **Color & 刀光** — `f` swaps the heat-field color LUT (and the spark/glint
+  tint) live across 5 palettes; the white-hot core stays white for all. `t`
+  toggles the slash arc: a bright fading ribbon swept along the blade's recent
+  path (brighter the faster you swing), drawn over the fire and gone when still.
+
+It does **not** rely on any sword object-detector model (COCO has no "sword"
+class) — the blade is found from image geometry anchored to your hand.
+
+### Verify without a camera
+
+```bash
+python3 verify_sword.py
+```
+
+Tests blade-detection accuracy on synthetic ground-truth scenes, false-positive
+safety (a bare hand and a background line must NOT ignite), the full ignite +
+render path on a composited blade (`verify_sword_snapshot.jpg`), the
+merge↔separate transitions, the no-phantom-slash re-acquire guard, the flame
+colors + slash arc (`verify_sword_colors.jpg`), and a benchmark.
+
+---
+
+## 🌟 Specium Ray (奧特曼十字死光)
+
+Strike Ultraman's cross pose — **one forearm vertical and pointing up, the other
+horizontal, crossed into a "+"** — and a continuous blue-white energy beam
+blasts out of your raised hand along the forearm. Hold the pose to keep firing;
+drop your arms to stop.
+
+```bash
+python3 specium_ray.py                 # default camera
+python3 specium_ray.py --camera 1
+python3 specium_ray.py --no-mirror
+```
+
+### What to do
+
+| Do this | And this happens |
+|---------|------------------|
+| **Cross your forearms into a +** (one up, one across) | the beam charges, then fires continuously |
+| **Hold the pose** | the beam keeps blasting (with muzzle flash, sparks, edge impact) |
+| **Drop your arms** | the beam fades out |
+| **Press `f`** | cycle beam color (Specium / Crimson / Gold / Emerald) |
+
+### Controls
+
+| Key | Action | Key | Action |
+|-----|--------|-----|--------|
+| `q` / `Esc` | quit | `f` | cycle beam color |
+| `h` | toggle HUD | `s` | toggle arm skeleton |
+| `e` | detector debug (cross point + muzzle) | `space` | freeze frame |
+| `m` | toggle mirror | | |
+
+### How it works
+
+- **Body** — MediaPipe `PoseLandmarker` (full model, ~22–28 ms/frame → 30+ FPS
+  at 720p) tracks 33 body joints.
+- **十字 pose** — `detect_cross` checks the two forearms from the elbows/wrists:
+  one within 35° of straight-up (wrist above elbow), the other within 35° of
+  horizontal, and the two forearm segments actually crossing — all normalized by
+  shoulder width so it works at any distance, gated on landmark visibility, and
+  side-agnostic (mirror-safe). Validated **432/432** synthetic crosses fire,
+  **0/24** non-cross poses false-fire.
+- **Beam** — a `Beam` state machine (idle→charging→firing→fading) ramps a charge
+  while the pose is held (with confirm-frames + a grace window + EMA smoothing so
+  the beam doesn't jitter or flicker), and `render_beam` composites an *additive*
+  energy ray: a white-hot core, a blue-white glow + bloom, a pulsing charge orb,
+  a muzzle flash, particles streaming down the beam, and a screen-edge impact.
+
+The beam is bespoke (a dedicated additive renderer), and the demo reuses
+`hand_fire.SparkSystem` for the particles. It needs `pose_landmarker_full.task`
+(already downloaded for the basketball coach).
+
+### Verify without a camera
+
+```bash
+python3 verify_specium.py
+```
+
+Tests cross-pose detection (synthetic crosses fire, non-cross poses don't), the
+Beam FSM (charge / grace / fade) and edge cases, a true-negative on the real
+folded-arms image, the beam render over a photo (`verify_specium_snapshot.jpg`)
+and in 4 colors (`verify_specium_colors.jpg`), and a benchmark.
+
+---
+
 ## Lip Motion Tracker
 
 ```bash
@@ -243,8 +388,12 @@ Offline check (no camera): `python3 verify_image.py sample_face.jpg`
 | `analyze_shots.py` | Basketball shooting coach — analyze a recorded video → CSV/JSON + annotated video + summary + coaching. |
 | `verify_shot_coach.py` | Offline check of the whole pipeline (incl. live==batch) on synthetic data (no camera/video). |
 | `shot_coach/`      | The coach package: `detect`, `pose`, `analysis`, `live`, `session`, `feedback`, `annotate`, `synth`, `geom`, `types`, `config`. |
-| `hand_fire.py`     | Magic Hands Fire live demo. |
+| `hand_fire.py`     | Magic Hands Fire live demo (also provides `FireSystem`/`SparkSystem`). |
 | `verify_hand.py`   | Offline checks for the fire/snap/geometry (no camera). |
+| `sword_fire.py`    | Flame Blade live demo (imports `hand_fire`'s fire system). |
+| `verify_sword.py`  | Offline checks for blade detection / ignite / merge (no camera). |
+| `specium_ray.py`   | Specium Ray live demo (cross-pose → energy beam). |
+| `verify_specium.py`| Offline checks for cross-pose / beam FSM / render (no camera). |
 | `lip_tracker.py`   | Lip Motion Tracker live demo. |
 | `verify_image.py`  | Offline lip check on a static image. |
 | `selftest.py`      | Headless lip check that grabs camera frames. |
