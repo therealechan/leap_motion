@@ -1,0 +1,8 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Shot-coach run outputs
+shot_coach_out/
+shot_coach_live/
+rim.json

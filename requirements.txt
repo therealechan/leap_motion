@@ -1,3 +1,7 @@
 mediapipe>=0.10.18
 opencv-python>=4.8
 numpy>=1.24
+# shot_coach (basketball shooting coach):
+matplotlib>=3.6      # session summary plots (heatmap / distributions / correlations)
+scipy>=1.10          # point-biserial miss-vs-mechanic correlations (falls back to numpy if absent)
+# anthropic>=0.40    # OPTIONAL: natural-language coaching via --llm; the rules engine needs no API
